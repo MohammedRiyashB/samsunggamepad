@@ -88,3 +88,23 @@ Samsung's official Gamepad Accessory guide tells developers to connect a USB or 
 ## Current verification status
 
 The bridge can report WebSocket transport status and Samsung channel lifecycle events, but it cannot independently inspect the TV's `/dev/uinput` device list or Gamepad API state. Do not treat `PACKETS SENT` as TV-side success. Full compatibility on UA32T4310BKXXL / Tizen 5.5 remains unverified until GamepadChecker visibly lists the controller and reacts to button and axis events.
+
+
+## V3: W3C Gamepad + Samsung Tizen input diagnostics
+
+V3 adds two separate native input adapters and a live diagnostics panel:
+
+- **W3C Gamepad API on the phone:** listens for `gamepadconnected` / `gamepaddisconnected`, reads `navigator.getGamepads()`, uses the `length` property correctly, and reports controller ID, mapping, button count and axis count. A standard-mapped controller paired to the phone can drive the existing virtual deck bridge: ABXY, bumpers, View/Menu, stick clicks, D-pad, both sticks and analog LT/RT.
+- **Gamepad vibration:** attempts `gamepad.vibrationActuator.playEffect("dual-rumble", ...)` when the connected controller exposes that capability. It is optional and silently unavailable on unsupported browsers/controllers. Phone haptics remain a separate feature.
+- **Samsung Tizen TVInputDevice:** feature-detects `tizen.tvinputdevice`, reads supported keys, registers supported keys in batch and reports keydown activity when the page is running inside an eligible packaged Tizen TV application with the required privilege. A normal Android/phone browser will correctly report that this API is unavailable.
+- **Lifecycle and safety:** releases mapped controls and neutralizes axes/triggers when the phone-side controller disconnects. It only selects the first connected standard-mapped controller for forwarding; unmapped controllers are reported but not guessed.
+
+### Tizen packaged-app configuration
+
+A sample `tizen-tv/config.xml` is included with the Samsung TV input-device privilege. This is a descriptor template for a separately packaged Tizen TV application, not something a normal hosted webpage or Android PWA can activate. The app still needs a valid Tizen application ID, signing certificate, package build and TV installation. Do not copy the sample ID into a production package without replacing it with your own valid ID.
+
+### Important API boundary
+
+The W3C Gamepad API reads controllers visible to the browser where SWEEP is running. When SWEEP is open on the phone, it reads a controller paired to the phone, not a controller attached to the TV. The Tizen TVInputDevice API reads supported TV remote key events inside a privileged TV app; it does not inject virtual HID/gamepad events. Samsung's public Gamepad API is also a read interface for a controller the TV has already enumerated. These APIs do not turn the existing private Samsung WebSocket channel into a documented public virtual-HID protocol.
+
+The existing phone-to-TV `samsung.gamepad.control` WebSocket envelope remains firmware-dependent and must be tested on the target UA32T4310BKXXL / Tizen 5.5. The new diagnostics do not claim TV-side Gamepad API enumeration or GamepadChecker success unless independently observed.
