@@ -1,0 +1,16 @@
+{
+  "tv": {
+    "host": "10.97.167.198",
+    "port": 8002,
+    "channel": "samsung.gamepad.control",
+    "token": ""
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8787
+  },
+  "input": {
+    "supportedKeys": ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "START", "BACK", "UP", "DOWN", "LEFT", "RIGHT", "L3", "R3"],
+    "analogForwarding": false
+  }
+}
