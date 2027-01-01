@@ -123,6 +123,14 @@ async function sendAxis(stick, x, y) {
   }
 }
 
+async function sendTrigger(side, value) {
+  try {
+    await api("/api/trigger", { side, value });
+  } catch (error) {
+    feedback(error.message);
+  }
+}
+
 function calibratedAxis(x, y, stick) {
   const magnitude = Math.min(1, Math.hypot(x, y));
   const deadzone = Math.max(0, Math.min(0.35, calibration.deadzone));
@@ -167,6 +175,75 @@ function bindButton(element) {
 }
 
 document.querySelectorAll("[data-key]").forEach(bindButton);
+
+function bindTrigger(element) {
+  const side = element.dataset.trigger;
+  const fill = element.querySelector(".trigger-fill");
+  const valueLabel = element.querySelector(".trigger-value");
+  let active = false;
+  let lastSent = 0;
+  let lastHaptic = false;
+
+  function paint(value) {
+    const percent = Math.round(value * 100);
+    fill.style.transform = "scaleX(" + value + ")";
+    valueLabel.textContent = percent + "%";
+    element.setAttribute("aria-valuenow", String(percent));
+    element.classList.toggle("trigger-active", value > 0.02);
+  }
+
+  function update(event) {
+    if (!active) return;
+    const rect = element.getBoundingClientRect();
+    const value = Math.max(0, Math.min(1, 1 - (event.clientY - rect.top) / rect.height));
+    paint(value);
+    if (value > 0.04 && !lastHaptic) haptic("trigger");
+    lastHaptic = value > 0.04;
+    const now = performance.now();
+    if (now - lastSent >= 20 || value === 0 || value === 1) {
+      lastSent = now;
+      sendTrigger(side, value);
+    }
+  }
+
+  function release() {
+    if (!active) return;
+    active = false;
+    lastHaptic = false;
+    paint(0);
+    sendTrigger(side, 0);
+  }
+
+  element.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    active = true;
+    if (element.setPointerCapture) element.setPointerCapture(event.pointerId);
+    update(event);
+  });
+  element.addEventListener("pointermove", update);
+  element.addEventListener("pointerup", release);
+  element.addEventListener("pointercancel", release);
+  element.addEventListener("lostpointercapture", release);
+  element.addEventListener("keydown", event => {
+    if (!["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const current = Number(element.getAttribute("aria-valuenow") || 0) / 100;
+    const next = event.key === "Home" ? 0 :
+      event.key === "End" ? 1 :
+        Math.max(0, Math.min(1, current + (event.key === "ArrowUp" || event.key === "ArrowRight" ? 0.05 : -0.05)));
+    paint(next);
+    sendTrigger(side, next);
+  });
+  element.addEventListener("keyup", event => {
+    if (["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"].includes(event.key)) {
+      event.preventDefault();
+      paint(0);
+      sendTrigger(side, 0);
+    }
+  });
+}
+
+document.querySelectorAll("[data-trigger]").forEach(bindTrigger);
 
 function bindStick(id, name) {
   const element = $(id);
