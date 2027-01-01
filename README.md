@@ -63,6 +63,8 @@ The bridge opens:
 
 The only input that was confirmed in the original target-TV session was the A/B/X/Y face-button path. The upgraded D-pad, stick axes, Guide, shoulder, trigger, and stick-click paths still require live validation on the exact UA32T4310BKXXL / Tizen 5.5 firmware and inside Fortnite/OpenXCloud.
 
+**OpenXCloud integration:** Keep the WebSocket device name at its default `Phone WiFi Gamepad`. The OpenXCloud Tizen adapter recognizes this label as the phone bridge and can consume its standard Xbox layout even on older Tizen builds that omit the Gamepad API `standard` mapping string (only when all 4 axes and 17 buttons are present). Input then flows through Samsung's TV Gamepad Service and W3C Gamepad API into OpenXCloud; Bluetooth HID and OpenXCloud Companion pairing are not part of this route. Implementation: [OpenXCloud PR #1](https://github.com/MohammedRiyashB/openxcloud/pull/1).
+
 Axis code mapping follows Samsung's Gamepad Accessory table: left stick 0x00/0x01, LT 0x02, right stick 0x03/0x04, RT 0x05, and D-pad 0x10/0x11. The bridge sends signed 16-bit values in ms.gamepad.control / gamepad_abs. Samsung publishes these driver/platform codes, but not a stable public JSON schema for the private WebSocket command, so the envelope and axis value range must still be verified on this TV's firmware. A successful WebSocket connection is not proof that a control reaches the game.
 
 ## Important safety
