@@ -1,21 +1,153 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080b12"><title>Samsung xCloud Gamepad</title><link rel="stylesheet" href="/style.css"></head>
-<body><main class="shell">
-<header class="topbar"><div class="brand"><div class="brand-mark">X</div><div><strong>SWEEP GAMEPAD</strong><small>SAMSUNG · XBOX CLOUD</small></div></div><button class="icon-btn" id="settingsOpen" aria-label="Settings">⚙</button></header>
-<section class="connection"><span class="dot" id="dot"></span><div><b id="connectionText">Checking TV…</b><small id="connectionSub">Phone → Wi-Fi → Samsung TV</small></div><button id="reconnect" class="small-btn">RECONNECT</button></section>
-<section class="stats"><span>PACKETS <b id="sentCount">0</b></span><span>LAST INPUT <b id="lastInput">—</b></span></section>
-<section class="controller" aria-label="Xbox gamepad">
-<div class="shoulders"><button data-key="LB">LB</button><button data-key="LT">LT</button><span>XBOX CONTROLLER</span><button data-key="RT">RT</button><button data-key="RB">RB</button></div>
-<div class="main-controls">
-<div class="left-side"><div class="stick-wrap"><div class="stick" id="leftStick"><div class="knob"></div></div><label>LEFT STICK · MOVE</label></div>
-<div class="dpad"><button data-key="UP" class="up">▲</button><button data-key="LEFT" class="left">◀</button><button data-key="RIGHT" class="right">▶</button><button data-key="DOWN" class="down">▼</button></div></div>
-<div class="center-side"><button class="menu-btn" data-key="BACK">☰<small>VIEW</small></button><button class="menu-btn" data-key="START">Ⅱ<small>MENU</small></button></div>
-<div class="right-side"><div class="face"><button data-key="Y" class="y">Y</button><button data-key="X" class="x">X</button><button data-key="B" class="b">B</button><button data-key="A" class="a">A</button></div>
-<div class="stick-wrap"><div class="stick" id="rightStick"><div class="knob"></div></div><label>RIGHT STICK · CAMERA</label></div></div></div>
-<div class="bottom-row"><button data-key="L3">L3</button><span>TOUCH + HOLD · RELEASE TO STOP</span><button data-key="R3">R3</button></div></section>
-<footer><span id="feedback">Ready · Connect your Samsung TV</span><button id="settingsOpen2">SETTINGS</button></footer></main>
-<dialog id="settings"><form method="dialog" class="dialog-head"><div><h2>TV Connection</h2><p>Connect both Samsung gamepad and remote input channels on the same Wi-Fi.</p></div><button class="icon-btn">✕</button></form>
-<label>TV IP address<input id="host" value="10.97.167.198" autocomplete="off"></label><label>WebSocket port<input id="port" type="number" value="8002"></label>
-<label>TV channel token<input id="token" type="password" placeholder="Paste current TV token" autocomplete="off"></label>
-<div class="dialog-actions"><button type="button" id="saveConnect" class="primary">SAVE & CONNECT</button><button type="button" id="closeSettings" class="secondary">CLOSE</button></div><p class="hint">Token stays in server memory and is never committed to GitHub.</p></dialog>
-<script src="/app.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#070b10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>SWEEP GAMEPAD</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="rotate-overlay" aria-hidden="true">
+    <div class="rotate-icon">↻</div>
+    <b>ROTATE TO LANDSCAPE</b>
+    <small>SWEEP GAMEPAD is designed for a full-width controller layout.</small>
+  </div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">X</div>
+        <div class="brand-copy">
+          <strong>SWEEP <span>GAMEPAD</span></strong>
+          <small>WIRELESS XBOX-STYLE CONTROLLER</small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="connection-pill">
+          <span class="dot" id="dot"></span>
+          <div>
+            <b id="connectionText">CHECKING TV…</b>
+            <small id="connectionSub">PHONE → SAMSUNG TV</small>
+          </div>
+        </div>
+        <button class="top-button" id="fullscreenBtn" type="button">FULLSCREEN</button>
+        <button class="icon-btn" id="settingsOpen" type="button" aria-label="TV settings">⚙</button>
+      </div>
+    </header>
+
+    <section class="telemetry" aria-label="Controller telemetry">
+      <div><small>PACKETS SENT</small><b id="sentCount">0</b></div>
+      <div><small>AXIS UPDATES</small><b id="axisCount">0</b></div>
+      <div class="telemetry-last"><small>LAST INPUT</small><b id="lastInput">—</b></div>
+      <div class="telemetry-target"><small>TARGET</small><b>OPENXCLOUD · XBOX CLOUD</b></div>
+      <button id="reconnect" class="reconnect-btn" type="button">RECONNECT ↻</button>
+    </section>
+
+    <section class="controller-panel" aria-label="Xbox virtual controller">
+      <div class="controller-topline">
+        <span>SWEEP WIRELESS CONTROLLER</span>
+        <span class="controller-ready"><i></i> 17-BUTTON LAYOUT · 4 AXES</span>
+      </div>
+
+      <div class="shoulder-row">
+        <button class="shoulder" data-key="LB" type="button">LB</button>
+        <button class="trigger" data-key="LT" type="button"><small>LEFT TRIGGER</small><b>LT</b></button>
+        <div class="controller-label">XBOX INPUT DECK</div>
+        <button class="trigger" data-key="RT" type="button"><small>RIGHT TRIGGER</small><b>RT</b></button>
+        <button class="shoulder" data-key="RB" type="button">RB</button>
+      </div>
+
+      <div class="control-grid">
+        <div class="left-cluster">
+          <div class="stick-block">
+            <div class="stick" id="leftStick" aria-label="Left analog stick">
+              <div class="stick-ring"></div><div class="knob"></div>
+            </div>
+            <div class="stick-caption">L-STICK <span>MOVE</span></div>
+          </div>
+          <div class="dpad" aria-label="D-pad">
+            <button data-key="UP" class="dpad-up" type="button" aria-label="D-pad up">▲</button>
+            <button data-key="LEFT" class="dpad-left" type="button" aria-label="D-pad left">◀</button>
+            <button data-key="RIGHT" class="dpad-right" type="button" aria-label="D-pad right">▶</button>
+            <button data-key="DOWN" class="dpad-down" type="button" aria-label="D-pad down">▼</button>
+            <span class="dpad-center"></span>
+          </div>
+        </div>
+
+        <div class="center-cluster">
+          <button class="meta-button" data-key="BACK" type="button"><span>Ⅱ</span><small>VIEW</small></button>
+          <button class="guide-button" data-key="GUIDE" type="button" aria-label="Xbox guide">X</button>
+          <button class="meta-button" data-key="START" type="button"><span>☰</span><small>MENU</small></button>
+        </div>
+
+        <div class="right-cluster">
+          <div class="face-buttons" aria-label="ABXY buttons">
+            <button data-key="Y" class="face-y" type="button">Y</button>
+            <button data-key="X" class="face-x" type="button">X</button>
+            <button data-key="B" class="face-b" type="button">B</button>
+            <button data-key="A" class="face-a" type="button">A</button>
+          </div>
+          <div class="stick-block">
+            <div class="stick" id="rightStick" aria-label="Right analog stick">
+              <div class="stick-ring"></div><div class="knob"></div>
+            </div>
+            <div class="stick-caption">R-STICK <span>CAMERA</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lower-row">
+        <button class="stick-click" data-key="L3" type="button">L3 <small>LEFT CLICK</small></button>
+        <div class="lower-hint">TOUCH · DRAG · RELEASE STICKS TO CENTER</div>
+        <button class="stick-click" data-key="R3" type="button">R3 <small>RIGHT CLICK</small></button>
+      </div>
+    </section>
+
+    <div class="feedback-line"><span class="feedback-led"></span><span id="feedback">Ready · Connect your Samsung TV</span></div>
+
+    <nav class="dock" aria-label="Controller dock">
+      <button class="dock-item active" type="button"><span>⌘</span><small>CONTROLLER</small></button>
+      <button class="dock-item" id="calibrateDock" type="button"><span>◉</span><small>CALIBRATION</small></button>
+      <button class="dock-item" id="settingsOpenDock" type="button"><span>⚙</span><small>TV CONNECTION</small></button>
+      <div class="dock-brand">SWEEP <i>●</i></div>
+    </nav>
+  </main>
+
+  <dialog id="settings" class="modal">
+    <form method="dialog" class="modal-head">
+      <div><small>DEVICE PAIRING</small><h2>Samsung TV Connection</h2></div>
+      <button class="icon-btn" aria-label="Close">✕</button>
+    </form>
+    <p class="modal-description">Connect both Samsung input channels on the same local network. The TV token stays in server memory and is never saved in the browser.</p>
+    <label>TV IP ADDRESS<input id="host" value="10.97.167.198" autocomplete="off" spellcheck="false"></label>
+    <label>WEBSOCKET PORT<input id="port" type="number" value="8002" inputmode="numeric"></label>
+    <label>TV CHANNEL TOKEN<input id="token" type="password" placeholder="Paste current TV token" autocomplete="off"></label>
+    <div class="modal-actions"><button type="button" id="saveConnect" class="primary-btn">SAVE & CONNECT</button><button type="button" id="closeSettings" class="secondary-btn">CLOSE</button></div>
+    <p class="security-note">Use on your trusted Wi-Fi / hotspot only. Do not expose the bridge to the public internet.</p>
+  </dialog>
+
+  <dialog id="calibration" class="modal calibration-modal">
+    <form method="dialog" class="modal-head">
+      <div><small>STICK TUNING</small><h2>Analog Calibration</h2></div>
+      <button class="icon-btn" aria-label="Close">✕</button>
+    </form>
+    <p class="modal-description">Tune stick response and remove unwanted drift. Settings are saved on this phone.</p>
+    <label class="range-label"><span>RADIAL DEADZONE</span><b id="deadzoneValue">8%</b></label>
+    <input id="deadzone" class="range-input" type="range" min="0" max="25" step="1" value="8">
+    <label class="range-label"><span>LEFT STICK SENSITIVITY</span><b id="leftSensitivityValue">1.00×</b></label>
+    <input id="leftSensitivity" class="range-input" type="range" min="50" max="150" step="5" value="100">
+    <label class="range-label"><span>RIGHT STICK SENSITIVITY</span><b id="rightSensitivityValue">1.00×</b></label>
+    <input id="rightSensitivity" class="range-input" type="range" min="50" max="150" step="5" value="100">
+    <div class="toggle-row"><div><b>INVERT STICK Y-AXIS</b><small>Reverse up / down movement</small></div><input id="invertY" type="checkbox"></div>
+    <div class="toggle-row"><div><b>PHONE HAPTIC FEEDBACK</b><small>Vibration on button and stick touch</small></div><input id="haptics" type="checkbox" checked></div>
+    <div class="modal-actions"><button type="button" id="resetCalibration" class="secondary-btn">RESET CALIBRATION</button><button type="button" id="closeCalibration" class="primary-btn">DONE</button></div>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
