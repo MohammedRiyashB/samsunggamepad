@@ -1,17 +1,10 @@
-# Samsung Virtual Gamepad
+# Samsung xCloud Virtual Gamepad
 
-A phone-friendly Xbox-style controller UI with a Node.js bridge to the Samsung Tizen gamepad WebSocket channel.
-
-## Target setup
-
-- Phone: Android + Termux + Node.js 18+
-- TV: Samsung Tizen TV on the same local network
-- Channel: `/api/v2/channels/samsung.gamepad.control`
-- Default port: `8002`
+Phone-first Xbox-layout controller bridge for Samsung Tizen TVs and Xbox Cloud Gaming / OpenXCloud.
 
 ## Run in Termux
 
-```bash
+```sh
 pkg update -y
 pkg install nodejs-lts git -y
 git clone https://github.com/MohammedRiyashB/samsunggamepad.git
@@ -20,43 +13,20 @@ npm install
 npm start
 ```
 
-Open `http://127.0.0.1:8787` on the phone. For another device on the same LAN, open `http://PHONE_IP:8787`.
+Open `http://127.0.0.1:8787` on the phone. Enter the TV IP and current TV channel token in Settings.
 
-## Connect the TV
+## Input paths
 
-1. Ensure the phone and TV can reach each other on the same local network.
-2. Find the TV IP address.
-3. Open **Settings** in the controller UI.
-4. Enter TV IP, port `8002`, and the TV channel token if token authentication is enabled.
-5. Tap **Save & Connect**.
+- Samsung gamepad channel: `samsung.gamepad.control`; `ms.gamepad.control` with `gamepad_key`. A/B/X/Y are the buttons previously confirmed by the user in Fortnite.
+- Samsung remote channel: `samsung.remote.control`; D-pad uses the verified `SendRemoteKey` Press/Release envelope and `KEY_UP/DOWN/LEFT/RIGHT`.
+- Analog axes use the Samsung `SendGamepadMove` / `gamepad_abs` route and signed 16-bit axis values (left X/Y 0x00/0x01; right X/Y 0x03/0x04). This payload encoding is firmware-dependent and MUST be tested on the target UA32T4310BKXXL; connection success does not prove axis delivery.
 
-You can also set environment variables before starting:
+The backend opens both channels and reports packet telemetry. It never stores the TV token on disk. Do not commit a TV token or expose the bridge to the public internet.
 
-```bash
-TV_HOST=10.0.0.10 TV_PORT=8002 TV_TOKEN=your_token npm start
-```
+## Notes
 
-The UI-entered token is kept in server memory and is not written to disk. Do not publish your TV token or commit it to Git.
+The TV's `ms.gamepad.control` channel is separate from the remote-control channel. The remote-control gamepad move handler is based on reverse-engineered Samsung protocol strings; Samsung does not publish a stable third-party WebSocket axis schema. The current analog packet is therefore an implementation candidate, not a claim of confirmed Fortnite analog support. If the target firmware rejects it, capture its response and update the encoder from observed device behavior.
 
-## Current protocol scope
+## Safety
 
-The bridge sends the Tizen gamepad-channel message:
-
-```json
-{"method":"ms.gamepad.control","params":{"gamepad_key":"A"}}
-```
-
-The A-button path was observed working on the target TV during earlier testing. Other key labels are mapped as common gamepad names but must be verified on the target firmware. Tizen channel support and app/game compatibility vary.
-
-The sticks currently provide touch-responsive visual controls only. Raw analog axis forwarding is not enabled because the target TV's analog payload schema has not yet been verified. This avoids sending guessed protocol messages.
-
-## Troubleshooting
-
-- **TV disconnected:** verify IP, port 8002, TV power state, local network routing, and token.
-- **Connects but buttons do nothing:** the TV channel may be connected while the foreground TV app does not accept gamepad input. Test A first.
-- **Token errors:** retrieve the current token from your own TV connection workflow; never share it publicly.
-- **Phone and TV on hotspot:** confirm the hotspot permits client-to-client traffic. Some phone hotspots isolate clients.
-
-## Security
-
-This is a local-network controller. Do not expose port 8787 to the public internet. The TV TLS certificate is self-signed on some models, so certificate verification is disabled for this local TV socket. Use only on a trusted LAN.
+Use only on your trusted local network. The bridge disables TLS certificate validation for the TV's local self-signed certificate.
