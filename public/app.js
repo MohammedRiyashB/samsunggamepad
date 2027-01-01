@@ -421,6 +421,20 @@ connectSocket();
 refresh();
 setInterval(refresh, 4000);
 
+function neutralizeControls() {
+  fetch("/api/neutral", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+    keepalive: true
+  }).catch(() => {});
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") neutralizeControls();
+});
+window.addEventListener("pagehide", neutralizeControls);
+
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
