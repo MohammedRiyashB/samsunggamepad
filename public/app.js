@@ -1,58 +1,351 @@
 "use strict";
-const $=id=>document.getElementById(id);
-const dialog=$("settings");
-let socket,currentStatus={};
-const api=async(url,body)=>{
- const r=await fetch(url,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
- const d=await r.json();if(!r.ok)throw Error(d.error||"Request failed");return d;
+
+const $ = id => document.getElementById(id);
+const settingsDialog = $("settings");
+const calibrationDialog = $("calibration");
+
+let socket = null;
+let currentStatus = {};
+let calibration = {
+  deadzone: 0.08,
+  leftSensitivity: 1,
+  rightSensitivity: 1,
+  invertY: false,
+  haptics: true
 };
-function feedback(t){$("feedback").textContent=t;}
-function renderStatus(s){
- currentStatus=s;const ok=s.tvState==="connected";
- $("dot").className="dot "+(ok?"online":s.tvState==="error"?"bad":"");
- $("connectionText").textContent=ok?"SAMSUNG TV CONNECTED":s.tvState==="connecting"?"CONNECTING…":s.tvState==="needs_config"?"TV SETUP REQUIRED":"TV DISCONNECTED";
- $("connectionSub").textContent=s.tvError||`${s.tvHost||"TV"}:${s.tvPort||8002} · ${s.phoneClients||0} phone(s)`;
- if(s.stats){$("sentCount").textContent=s.stats.sent||0;$("lastInput").textContent=s.stats.lastInput||"—";}
+
+const api = async (url, body) => {
+  const response = await fetch(url, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "Request failed");
+  return data;
+};
+
+function feedback(message) {
+  $("feedback").textContent = message;
 }
-async function refresh(){try{renderStatus(await api("/api/status"));}catch(e){feedback(e.message);}}
-async function sendButton(key,pressed=true){
- try{const r=await api("/api/input",{key,pressed});if(!r.ok)feedback(r.error);else if(pressed)feedback("Sent "+key);}
- catch(e){feedback(e.message);}
+
+function loadCalibration() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("sweep-gamepad-calibration") || "null");
+    if (saved && typeof saved === "object") calibration = { ...calibration, ...saved };
+  } catch {}
+  renderCalibration();
 }
-async function sendAxis(stick,x,y){
- try{await api("/api/axis",{stick,x,y});}catch(e){feedback(e.message);}
+
+function saveCalibration() {
+  localStorage.setItem("sweep-gamepad-calibration", JSON.stringify(calibration));
+  renderCalibration();
 }
-function bindButton(el){
- const key=el.dataset.key;let down=false;
- const press=e=>{e.preventDefault();if(down)return;down=true;el.classList.add("pressed");el.setPointerCapture?.(e.pointerId);sendButton(key,true);};
- const release=e=>{if(!down)return;down=false;el.classList.remove("pressed");sendButton(key,false);};
- el.addEventListener("pointerdown",press);
- ["pointerup","pointercancel","lostpointercapture"].forEach(t=>el.addEventListener(t,release));
- el.addEventListener("contextmenu",e=>e.preventDefault());
+
+function renderCalibration() {
+  $("deadzone").value = Math.round(calibration.deadzone * 100);
+  $("deadzoneValue").textContent = Math.round(calibration.deadzone * 100) + "%";
+  $("leftSensitivity").value = Math.round(calibration.leftSensitivity * 100);
+  $("leftSensitivityValue").textContent = calibration.leftSensitivity.toFixed(2) + "×";
+  $("rightSensitivity").value = Math.round(calibration.rightSensitivity * 100);
+  $("rightSensitivityValue").textContent = calibration.rightSensitivity.toFixed(2) + "×";
+  $("invertY").checked = Boolean(calibration.invertY);
+  $("haptics").checked = Boolean(calibration.haptics);
 }
+
+function setCalibrationValue(key, value) {
+  calibration[key] = value;
+  saveCalibration();
+}
+
+function renderStatus(status) {
+  currentStatus = status;
+  const connected = status.tvState === "connected";
+  $("dot").className = "dot " + (connected ? "online" : status.tvState === "error" ? "bad" : "");
+  $("connectionText").textContent = connected
+    ? "SAMSUNG TV CONNECTED"
+    : status.tvState === "connecting"
+      ? "CONNECTING TO TV…"
+      : status.tvState === "needs_config"
+        ? "TV SETUP REQUIRED"
+        : "TV DISCONNECTED";
+  const channels = status.channels || {};
+  $("connectionSub").textContent = status.tvError ||
+    (status.tvHost || "TV") + ":" + (status.tvPort || 8002) +
+    " · GAMEPAD " + (channels.gamepad ? "READY" : "WAITING") +
+    " · REMOTE " + (channels.remote ? "READY" : "WAITING");
+  if (status.stats) {
+    $("sentCount").textContent = status.stats.sent || 0;
+    $("axisCount").textContent = status.stats.axes || 0;
+    $("lastInput").textContent = status.stats.lastInput || "—";
+  }
+}
+
+async function refresh() {
+  try {
+    renderStatus(await api("/api/status"));
+  } catch (error) {
+    feedback(error.message);
+  }
+}
+
+function haptic(kind = "tap") {
+  if (!calibration.haptics || typeof navigator.vibrate !== "function") return;
+  const patterns = {
+    tap: 8,
+    face: 12,
+    shoulder: 16,
+    trigger: [12, 20, 12],
+    menu: 18
+  };
+  navigator.vibrate(patterns[kind] || patterns.tap);
+}
+
+async function sendButton(key, pressed = true) {
+  try {
+    const result = await api("/api/input", { key, pressed });
+    if (!result.ok) feedback(result.error);
+    else if (pressed) {
+      haptic(key === "LT" || key === "RT" ? "trigger" :
+        key === "START" || key === "BACK" || key === "GUIDE" ? "menu" :
+          key === "LB" || key === "RB" ? "shoulder" : "face");
+    }
+  } catch (error) {
+    feedback(error.message);
+  }
+}
+
+async function sendAxis(stick, x, y) {
+  try {
+    await api("/api/axis", { stick, x, y });
+  } catch (error) {
+    feedback(error.message);
+  }
+}
+
+function calibratedAxis(x, y, stick) {
+  const magnitude = Math.min(1, Math.hypot(x, y));
+  const deadzone = Math.max(0, Math.min(0.35, calibration.deadzone));
+  if (magnitude <= deadzone) return { x: 0, y: 0 };
+
+  const sensitivity = stick === "left"
+    ? calibration.leftSensitivity
+    : calibration.rightSensitivity;
+  const scaledMagnitude = Math.min(1, ((magnitude - deadzone) / (1 - deadzone)) * sensitivity);
+  const scale = scaledMagnitude / (magnitude || 1);
+  return {
+    x: Math.max(-1, Math.min(1, x * scale)),
+    y: Math.max(-1, Math.min(1, y * scale * (calibration.invertY ? -1 : 1)))
+  };
+}
+
+function bindButton(element) {
+  const key = element.dataset.key;
+  let down = false;
+
+  const press = event => {
+    event.preventDefault();
+    if (down) return;
+    down = true;
+    element.classList.add("pressed");
+    if (element.setPointerCapture) element.setPointerCapture(event.pointerId);
+    sendButton(key, true);
+  };
+
+  const release = () => {
+    if (!down) return;
+    down = false;
+    element.classList.remove("pressed");
+    sendButton(key, false);
+  };
+
+  element.addEventListener("pointerdown", press);
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => {
+    element.addEventListener(type, release);
+  });
+  element.addEventListener("contextmenu", event => event.preventDefault());
+}
+
 document.querySelectorAll("[data-key]").forEach(bindButton);
-function bindStick(id,name){
- const el=$(id),knob=el.querySelector(".knob");let active=false,last=0;
- function move(e){
-  if(!active)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  let dx=e.clientX-cx,dy=e.clientY-cy,max=Math.min(r.width,r.height)*.34;
-  const len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max;}
-  knob.style.transform=`translate(${dx}px,${dy}px)`;
-  const x=Math.max(-1,Math.min(1,dx/max)),y=Math.max(-1,Math.min(1,dy/max));
-  const now=performance.now();if(now-last>28){last=now;sendAxis(name,x,y);}
- }
- function reset(){if(!active)return;active=false;knob.style.transform="translate(0,0)";sendAxis(name,0,0);}
- el.addEventListener("pointerdown",e=>{e.preventDefault();active=true;el.setPointerCapture(e.pointerId);move(e);});
- el.addEventListener("pointermove",move);el.addEventListener("pointerup",reset);el.addEventListener("pointercancel",reset);el.addEventListener("lostpointercapture",reset);
+
+function bindStick(id, name) {
+  const element = $(id);
+  const knob = element.querySelector(".knob");
+  let active = false;
+  let lastSend = 0;
+
+  function move(event) {
+    if (!active) return;
+    const rect = element.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    let dx = event.clientX - centerX;
+    let dy = event.clientY - centerY;
+    const radius = Math.min(rect.width, rect.height) * 0.34;
+    const length = Math.hypot(dx, dy);
+
+    if (length > radius) {
+      dx = dx / length * radius;
+      dy = dy / length * radius;
+    }
+
+    knob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+    const rawX = Math.max(-1, Math.min(1, dx / radius));
+    const rawY = Math.max(-1, Math.min(1, dy / radius));
+    const axis = calibratedAxis(rawX, rawY, name);
+    const now = performance.now();
+    if (now - lastSend >= 18) {
+      lastSend = now;
+      sendAxis(name, axis.x, axis.y);
+    }
+  }
+
+  function reset() {
+    if (!active) return;
+    active = false;
+    knob.style.transform = "translate(0, 0)";
+    sendAxis(name, 0, 0);
+  }
+
+  element.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    active = true;
+    if (element.setPointerCapture) element.setPointerCapture(event.pointerId);
+    haptic("tap");
+    move(event);
+  });
+  element.addEventListener("pointermove", move);
+  element.addEventListener("pointerup", reset);
+  element.addEventListener("pointercancel", reset);
+  element.addEventListener("lostpointercapture", reset);
 }
-bindStick("leftStick","left");bindStick("rightStick","right");
-function openSettings(){$("host").value=currentStatus.tvHost||"10.97.167.198";$("port").value=currentStatus.tvPort||8002;dialog.showModal();}
-$("settingsOpen").onclick=openSettings;$("settingsOpen2").onclick=openSettings;$("closeSettings").onclick=()=>dialog.close();
-$("saveConnect").onclick=async()=>{try{const d=await api("/api/connect",{host:$("host").value,port:Number($("port").value),token:$("token").value});$("token").value="";dialog.close();renderStatus(d.status);feedback("Connecting to both TV input channels…");}catch(e){feedback(e.message);}};
-$("reconnect").onclick=async()=>{try{await api("/api/connect",{host:currentStatus.tvHost,port:currentStatus.tvPort});feedback("Reconnecting…");}catch(e){openSettings();}};
-function connectSocket(){
- const p=location.protocol==="https:"?"wss":"ws";socket=new WebSocket(`${p}://${location.host}/ws`);
- socket.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==="status")renderStatus(m.status);if(m.type==="telemetry"&&m.stats){$("sentCount").textContent=m.stats.sent;$("lastInput").textContent=m.stats.lastInput||"—";}}catch{}};
- socket.onclose=()=>setTimeout(connectSocket,1500);
+
+bindStick("leftStick", "left");
+bindStick("rightStick", "right");
+
+function openSettings() {
+  $("host").value = currentStatus.tvHost || localStorage.getItem("sweep-gamepad-tv-host") || "10.97.167.198";
+  $("port").value = currentStatus.tvPort || localStorage.getItem("sweep-gamepad-tv-port") || 8002;
+  settingsDialog.showModal();
 }
-connectSocket();refresh();setInterval(refresh,4000);
+
+function openCalibration() {
+  renderCalibration();
+  calibrationDialog.showModal();
+}
+
+$("settingsOpen").addEventListener("click", openSettings);
+$("settingsOpenDock").addEventListener("click", openSettings);
+$("calibrateDock").addEventListener("click", openCalibration);
+$("closeSettings").addEventListener("click", () => settingsDialog.close());
+$("closeCalibration").addEventListener("click", () => calibrationDialog.close());
+
+$("saveConnect").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/connect", {
+      host: $("host").value,
+      port: Number($("port").value),
+      token: $("token").value
+    });
+    $("token").value = "";
+    localStorage.setItem("sweep-gamepad-tv-host", $("host").value.trim());
+    localStorage.setItem("sweep-gamepad-tv-port", String(Number($("port").value) || 8002));
+    settingsDialog.close();
+    renderStatus(result.status);
+    feedback("Connecting to Samsung gamepad + remote channels…");
+  } catch (error) {
+    feedback(error.message);
+  }
+});
+
+$("reconnect").addEventListener("click", async () => {
+  try {
+    await api("/api/connect", {
+      host: currentStatus.tvHost,
+      port: currentStatus.tvPort
+    });
+    feedback("Reconnecting to TV…");
+  } catch {
+    openSettings();
+  }
+});
+
+$("deadzone").addEventListener("input", event => {
+  setCalibrationValue("deadzone", Number(event.target.value) / 100);
+});
+$("leftSensitivity").addEventListener("input", event => {
+  setCalibrationValue("leftSensitivity", Number(event.target.value) / 100);
+});
+$("rightSensitivity").addEventListener("input", event => {
+  setCalibrationValue("rightSensitivity", Number(event.target.value) / 100);
+});
+$("invertY").addEventListener("change", event => {
+  setCalibrationValue("invertY", event.target.checked);
+});
+$("haptics").addEventListener("change", event => {
+  setCalibrationValue("haptics", event.target.checked);
+});
+$("resetCalibration").addEventListener("click", () => {
+  calibration = {
+    deadzone: 0.08,
+    leftSensitivity: 1,
+    rightSensitivity: 1,
+    invertY: false,
+    haptics: true
+  };
+  saveCalibration();
+  feedback("Stick calibration reset to default.");
+});
+
+async function toggleFullscreen() {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      if (screen.orientation && screen.orientation.lock) {
+        try {
+          await screen.orientation.lock("landscape");
+        } catch {}
+      }
+      feedback("Landscape fullscreen enabled.");
+    } else {
+      await document.exitFullscreen();
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      feedback("Fullscreen closed.");
+    }
+  } catch {
+    feedback("Use your browser menu to enter fullscreen, then rotate to landscape.");
+  }
+}
+
+$("fullscreenBtn").addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", () => {
+  $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
+});
+
+function connectSocket() {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  socket = new WebSocket(protocol + "://" + location.host + "/ws");
+  socket.onmessage = event => {
+    try {
+      const message = JSON.parse(event.data);
+      if (message.type === "status") renderStatus(message.status);
+      if (message.type === "telemetry" && message.stats) {
+        $("sentCount").textContent = message.stats.sent || 0;
+        $("axisCount").textContent = message.stats.axes || 0;
+        $("lastInput").textContent = message.stats.lastInput || "—";
+      }
+    } catch {}
+  };
+  socket.onclose = () => setTimeout(connectSocket, 1500);
+}
+
+loadCalibration();
+connectSocket();
+refresh();
+setInterval(refresh, 4000);
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
