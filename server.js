@@ -22,7 +22,8 @@ let config = { host: DEFAULT_TV_HOST, port: DEFAULT_TV_PORT, token: DEFAULT_TV_T
 let reconnectTimer = null;
 let manualClose = false;
 const clients = new Set();
-const stats = { sent: 0, failed: 0, lastInput: "", lastAt: 0, axes: 0, buttons: 0 };
+const dpadPressed = new Set();
+const stats = { sent: 0, failed: 0, lastInput: "", lastAt: 0, axes: 0, buttons: 0, triggers: 0 };
 
 app.use(express.json({ limit: "32kb" }));
 app.use(express.static(path.join(__dirname, "public")));
@@ -95,7 +96,7 @@ function connectTV() {
     else broadcast({ type: "status", status: status() });
   };
 
-  const onMessage = (data) => {
+  const onMessage = data => {
     const raw = data.toString();
     broadcast({ type: "tv_message", data: raw });
     try {
@@ -121,7 +122,6 @@ function connectTV() {
     });
     if (channel === "samsung.gamepad.control") gamepadSocket = socket;
     else remoteSocket = socket;
-
     socket.on("open", onOpen);
     socket.on("message", onMessage);
     socket.on("error", error => setState("error", error.message));
@@ -139,6 +139,7 @@ function send(socket, method, params, label, kind) {
   stats.sent++;
   if (kind === "axis") stats.axes++;
   if (kind === "button") stats.buttons++;
+  if (kind === "trigger") stats.triggers++;
   stats.lastInput = label;
   stats.lastAt = Date.now();
   broadcast({ type: "telemetry", stats });
@@ -146,57 +147,69 @@ function send(socket, method, params, label, kind) {
 }
 
 /*
- * Samsung's virtual gamepad channel is used for every Xbox control.
- * The previously working A/B/X/Y key packet shape is retained.
- * D-pad/shoulders/triggers/stick-click/Guide use the same key path.
- * A release is intentionally not translated into an invented wire field:
- * the TV's exact key-up schema still needs confirmation on Tizen 5.5.
+ * Standard Samsung TV gamepad layout:
+ * EV_KEY: A/B/X/Y, LB/RB, L3/R3, Select, Start and Home.
+ * EV_ABS: LX=0, LY=1, LT=2, RX=3, RY=4, RT=5, D-pad X=16, Y=17.
+ * Samsung publishes these driver/platform codes. The WebSocket envelope below
+ * remains a firmware-dependent candidate until confirmed on the target Tizen 5.5 TV.
  */
+const DPAD = new Set(["UP", "DOWN", "LEFT", "RIGHT"]);
 const VALID_KEYS = new Set([
-  "A", "B", "X", "Y",
-  "LB", "RB", "LT", "RT",
-  "START", "BACK", "L3", "R3",
-  "UP", "DOWN", "LEFT", "RIGHT", "GUIDE"
+  "A", "B", "X", "Y", "LB", "RB", "START", "BACK", "L3", "R3", "GUIDE"
 ]);
+
+function inputDpad(key, pressed) {
+  key = String(key || "").toUpperCase();
+  if (!DPAD.has(key)) return { ok: false, error: "Unsupported D-pad direction." };
+  if (pressed) dpadPressed.add(key);
+  else dpadPressed.delete(key);
+
+  const left = dpadPressed.has("LEFT");
+  const right = dpadPressed.has("RIGHT");
+  const up = dpadPressed.has("UP");
+  const down = dpadPressed.has("DOWN");
+  const x = left === right ? 0 : left ? -32767 : 32767;
+  const y = up === down ? 0 : up ? -32767 : 32767;
+
+  return send(gamepadSocket, "ms.gamepad.control", {
+    gamepad_abs: [
+      { axis: 0x10, value: x },
+      { axis: 0x11, value: y }
+    ]
+  }, "D-pad " + (pressed ? key + " down" : key + " up"), "axis");
+}
 
 function inputButton(key, pressed) {
   key = String(key || "").toUpperCase();
-  if (!VALID_KEYS.has(key)) {
-    return { ok: false, error: "Unsupported Xbox button: " + key };
-  }
-  if (!pressed) {
-    return { ok: true, queued: false, released: true };
-  }
+  if (DPAD.has(key)) return inputDpad(key, pressed);
+  if (!VALID_KEYS.has(key)) return { ok: false, error: "Unsupported Xbox button: " + key };
+  if (!pressed) return { ok: true, queued: false, released: true };
 
   const tvKey = key === "GUIDE" ? "BIGBUTTON" : key;
-  return send(
-    gamepadSocket,
-    "ms.gamepad.control",
-    { gamepad_key: tvKey },
-    key,
-    "button"
-  );
+  return send(gamepadSocket, "ms.gamepad.control", { gamepad_key: tvKey }, key, "button");
 }
 
-/*
- * W3C standard gamepad axis order:
- * 0 = left X, 1 = left Y, 2 = right X, 3 = right Y.
- * Positive Y is down, matching navigator.getGamepads() conventions.
- * The 16-bit payload is an implementation candidate until verified on Tizen 5.5.
- */
 function inputAxis(stick, x, y) {
   stick = stick === "right" ? "right" : "left";
   x = Math.max(-1, Math.min(1, Number(x) || 0));
   y = Math.max(-1, Math.min(1, Number(y) || 0));
 
-  const base = stick === "left" ? 0 : 2;
-  const packet = {
+  const base = stick === "left" ? 0x00 : 0x03;
+  return send(gamepadSocket, "ms.gamepad.control", {
     gamepad_abs: [
       { axis: base, value: Math.round(x * 32767) },
       { axis: base + 1, value: Math.round(y * 32767) }
     ]
-  };
-  return send(gamepadSocket, "ms.gamepad.control", packet, stick + " stick", "axis");
+  }, stick + " stick", "axis");
+}
+
+function inputTrigger(side, value) {
+  side = side === "RT" ? "RT" : "LT";
+  value = Math.max(0, Math.min(1, Number(value) || 0));
+  const axis = side === "LT" ? 0x02 : 0x05;
+  return send(gamepadSocket, "ms.gamepad.control", {
+    gamepad_abs: [{ axis, value: Math.round(value * 32767) }]
+  }, side + " " + Math.round(value * 100) + "%", "trigger");
 }
 
 app.get("/api/status", (_req, res) => res.json(status()));
@@ -234,6 +247,11 @@ app.post("/api/axis", (req, res) => {
   res.status(result.ok ? 200 : 503).json(result);
 });
 
+app.post("/api/trigger", (req, res) => {
+  const result = inputTrigger(req.body?.side, req.body?.value);
+  res.status(result.ok ? 200 : 503).json(result);
+});
+
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "samsung-xbox-gamepad-bridge", ...status() });
 });
@@ -250,6 +268,8 @@ phoneWss.on("connection", socket => {
         result = inputButton(message.key, message.pressed !== false);
       } else if (message.type === "axis") {
         result = inputAxis(message.stick, message.x, message.y);
+      } else if (message.type === "trigger") {
+        result = inputTrigger(message.side, message.value);
       } else {
         return;
       }
