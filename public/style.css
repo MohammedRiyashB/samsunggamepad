@@ -187,3 +187,11 @@ button{color:inherit;cursor:pointer;touch-action:none}
   .dock{min-height:32px}
   .dock-brand{font-size:8px}
 }
+
+/* Analog LT / RT pressure surface */
+.trigger{position:relative;overflow:hidden;isolation:isolate;touch-action:none;cursor:ns-resize}
+.trigger-fill{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#2c5726,#8fce48);transform:scaleX(0);transform-origin:left center;transition:transform .035s linear;pointer-events:none;z-index:0}
+.trigger small,.trigger b{position:relative;z-index:1}
+.trigger b{display:flex;align-items:center;justify-content:center;gap:8px}
+.trigger-value{font-size:8px;color:#d5f7ae;font-variant-numeric:tabular-nums}
+.trigger-active{border-color:#a5e95c;box-shadow:0 0 14px #83c94433,inset 0 1px #ffffff22}
