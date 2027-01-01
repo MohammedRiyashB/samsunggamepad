@@ -1,43 +1,21 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <meta name="theme-color" content="#080b12"><title>Samsung Virtual Gamepad</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand"><div class="brand-mark">S</div><div><strong>SAMSUNG</strong><small>VIRTUAL GAMEPAD</small></div></div>
-      <button class="icon-btn" id="settingsOpen" aria-label="Settings">⚙</button>
-    </header>
-    <section class="connection"><span class="dot" id="dot"></span><div><b id="connectionText">Checking TV…</b><small id="connectionSub">Local network controller</small></div><button id="reconnect" class="small-btn">CONNECT</button></section>
-    <section class="controller" aria-label="Virtual gamepad">
-      <div class="shoulders"><button data-key="LB">LB</button><button data-key="LT">LT</button><span> XBOX LAYOUT </span><button data-key="RT">RT</button><button data-key="RB">RB</button></div>
-      <div class="main-controls">
-        <div class="left-side">
-          <div class="stick-wrap"><div class="stick" id="leftStick"><div class="knob"></div></div><label>LEFT STICK</label></div>
-          <div class="dpad">
-            <button data-key="UP" class="up">▲</button><button data-key="LEFT" class="left">◀</button><button data-key="RIGHT" class="right">▶</button><button data-key="DOWN" class="down">▼</button>
-          </div>
-        </div>
-        <div class="center-side"><button class="menu-btn" data-key="BACK">☰<small>BACK</small></button><button class="menu-btn" data-key="START">Ⅱ<small>START</small></button></div>
-        <div class="right-side">
-          <div class="face"><button data-key="Y" class="y">Y</button><button data-key="X" class="x">X</button><button data-key="B" class="b">B</button><button data-key="A" class="a">A</button></div>
-          <div class="stick-wrap"><div class="stick" id="rightStick"><div class="knob"></div></div><label>RIGHT STICK</label></div>
-        </div>
-      </div>
-      <div class="bottom-row"><button data-key="L3">L3</button><span>HOLD / TAP TO SEND</span><button data-key="R3">R3</button></div>
-    </section>
-    <footer><span id="feedback">Ready. Connect to your Samsung TV.</span><button id="settingsOpen2">SETTINGS</button></footer>
-  </main>
-  <dialog id="settings">
-    <form method="dialog" class="dialog-head"><div><h2>TV Connection</h2><p>Connect to your Samsung Tizen TV on the same local network.</p></div><button class="icon-btn">✕</button></form>
-    <label>TV IP address<input id="host" value="10.97.167.198" autocomplete="off"></label>
-    <label>WebSocket port<input id="port" type="number" value="8002"></label>
-    <label>TV channel token<input id="token" type="password" placeholder="Paste TV token (not saved to disk)" autocomplete="off"></label>
-    <div class="dialog-actions"><button type="button" id="saveConnect" class="primary">SAVE & CONNECT</button><button type="button" id="closeSettings" class="secondary">CLOSE</button></div>
-    <p class="hint">Token is held in server memory only. Restarting the server clears it unless TV_TOKEN is set in Termux.</p>
-  </dialog>
-  <script src="/app.js"></script>
-</body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080b12"><title>Samsung xCloud Gamepad</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="shell">
+<header class="topbar"><div class="brand"><div class="brand-mark">X</div><div><strong>SWEEP GAMEPAD</strong><small>SAMSUNG · XBOX CLOUD</small></div></div><button class="icon-btn" id="settingsOpen" aria-label="Settings">⚙</button></header>
+<section class="connection"><span class="dot" id="dot"></span><div><b id="connectionText">Checking TV…</b><small id="connectionSub">Phone → Wi-Fi → Samsung TV</small></div><button id="reconnect" class="small-btn">RECONNECT</button></section>
+<section class="stats"><span>PACKETS <b id="sentCount">0</b></span><span>LAST INPUT <b id="lastInput">—</b></span></section>
+<section class="controller" aria-label="Xbox gamepad">
+<div class="shoulders"><button data-key="LB">LB</button><button data-key="LT">LT</button><span>XBOX CONTROLLER</span><button data-key="RT">RT</button><button data-key="RB">RB</button></div>
+<div class="main-controls">
+<div class="left-side"><div class="stick-wrap"><div class="stick" id="leftStick"><div class="knob"></div></div><label>LEFT STICK · MOVE</label></div>
+<div class="dpad"><button data-key="UP" class="up">▲</button><button data-key="LEFT" class="left">◀</button><button data-key="RIGHT" class="right">▶</button><button data-key="DOWN" class="down">▼</button></div></div>
+<div class="center-side"><button class="menu-btn" data-key="BACK">☰<small>VIEW</small></button><button class="menu-btn" data-key="START">Ⅱ<small>MENU</small></button></div>
+<div class="right-side"><div class="face"><button data-key="Y" class="y">Y</button><button data-key="X" class="x">X</button><button data-key="B" class="b">B</button><button data-key="A" class="a">A</button></div>
+<div class="stick-wrap"><div class="stick" id="rightStick"><div class="knob"></div></div><label>RIGHT STICK · CAMERA</label></div></div></div>
+<div class="bottom-row"><button data-key="L3">L3</button><span>TOUCH + HOLD · RELEASE TO STOP</span><button data-key="R3">R3</button></div></section>
+<footer><span id="feedback">Ready · Connect your Samsung TV</span><button id="settingsOpen2">SETTINGS</button></footer></main>
+<dialog id="settings"><form method="dialog" class="dialog-head"><div><h2>TV Connection</h2><p>Connect both Samsung gamepad and remote input channels on the same Wi-Fi.</p></div><button class="icon-btn">✕</button></form>
+<label>TV IP address<input id="host" value="10.97.167.198" autocomplete="off"></label><label>WebSocket port<input id="port" type="number" value="8002"></label>
+<label>TV channel token<input id="token" type="password" placeholder="Paste current TV token" autocomplete="off"></label>
+<div class="dialog-actions"><button type="button" id="saveConnect" class="primary">SAVE & CONNECT</button><button type="button" id="closeSettings" class="secondary">CLOSE</button></div><p class="hint">Token stays in server memory and is never committed to GitHub.</p></dialog>
+<script src="/app.js"></script></body></html>
