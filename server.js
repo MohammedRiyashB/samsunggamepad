@@ -185,7 +185,7 @@ function inputButton(key, pressed) {
   if (!VALID_KEYS.has(key)) return { ok: false, error: "Unsupported Xbox button: " + key };
   if (!pressed) return { ok: true, queued: false, released: true };
 
-  const tvKey = key === "GUIDE" ? "BIGBUTTON" : key;
+  const tvKey = key === "GUIDE" ? "HOME" : key === "BACK" ? "SELECT" : key;
   return send(gamepadSocket, "ms.gamepad.control", { gamepad_key: tvKey }, key, "button");
 }
 
