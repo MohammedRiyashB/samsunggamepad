@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "sweep-gamepad-static-v2";
+const CACHE_NAME = "sweep-gamepad-static-v3";
 const STATIC_ASSETS = [
   "/",
   "/style.css",
