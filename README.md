@@ -4,7 +4,7 @@ Landscape Xbox-style virtual controller for Samsung Tizen TVs. The phone sends i
 
 ## Install and run in Termux
 
-Current package version: **2.0.0**.
+Current package version: **2.1.0**.
 
 \`\`\`sh
 pkg update -y
