@@ -25,6 +25,16 @@ const api = async (url, body) => {
   return data;
 };
 
+// Prefer the persistent phone WebSocket for controller input. HTTP remains a
+// fallback while the socket is reconnecting.
+function sendInput(packet, fallback) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(packet));
+    return;
+  }
+  fallback().catch(error => feedback(error.message));
+}
+
 function feedback(message) {
   $("feedback").textContent = message;
 }
@@ -101,34 +111,30 @@ function haptic(kind = "tap") {
   navigator.vibrate(patterns[kind] || patterns.tap);
 }
 
-async function sendButton(key, pressed = true) {
-  try {
-    const result = await api("/api/input", { key, pressed });
-    if (!result.ok) feedback(result.error);
-    else if (pressed) {
-      haptic(key === "LT" || key === "RT" ? "trigger" :
-        key === "START" || key === "BACK" || key === "GUIDE" ? "menu" :
-          key === "LB" || key === "RB" ? "shoulder" : "face");
-    }
-  } catch (error) {
-    feedback(error.message);
+function sendButton(key, pressed = true) {
+  sendInput(
+    { type: "button", key, pressed },
+    () => api("/api/input", { key, pressed })
+  );
+  if (pressed) {
+    haptic(key === "LT" || key === "RT" ? "trigger" :
+      key === "START" || key === "BACK" || key === "GUIDE" ? "menu" :
+        key === "LB" || key === "RB" ? "shoulder" : "face");
   }
 }
 
-async function sendAxis(stick, x, y) {
-  try {
-    await api("/api/axis", { stick, x, y });
-  } catch (error) {
-    feedback(error.message);
-  }
+function sendAxis(stick, x, y) {
+  sendInput(
+    { type: "axis", stick, x, y },
+    () => api("/api/axis", { stick, x, y })
+  );
 }
 
-async function sendTrigger(side, value) {
-  try {
-    await api("/api/trigger", { side, value });
-  } catch (error) {
-    feedback(error.message);
-  }
+function sendTrigger(side, value) {
+  sendInput(
+    { type: "trigger", side, value },
+    () => api("/api/trigger", { side, value })
+  );
 }
 
 function calibratedAxis(x, y, stick) {
@@ -399,10 +405,25 @@ document.addEventListener("fullscreenchange", () => {
   $("fullscreenBtn").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN";
 });
 
+let socketRetryTimer = null;
+let socketRetryDelay = 500;
+
 function connectSocket() {
+  if (socket && (socket.readyState === WebSocket.OPEN ||
+      socket.readyState === WebSocket.CONNECTING)) return;
+
   const protocol = location.protocol === "https:" ? "wss" : "ws";
-  socket = new WebSocket(protocol + "://" + location.host + "/ws");
-  socket.onmessage = event => {
+  const nextSocket = new WebSocket(protocol + "://" + location.host + "/ws");
+  socket = nextSocket;
+
+  nextSocket.onopen = () => {
+    socketRetryDelay = 500;
+    if (socketRetryTimer) clearTimeout(socketRetryTimer);
+    socketRetryTimer = null;
+    refresh();
+  };
+
+  nextSocket.onmessage = event => {
     try {
       const message = JSON.parse(event.data);
       if (message.type === "status") renderStatus(message.status);
@@ -411,9 +432,27 @@ function connectSocket() {
         $("axisCount").textContent = message.stats.axes || 0;
         $("lastInput").textContent = message.stats.lastInput || "—";
       }
+      if (message.type === "input_result" && message.ok === false) {
+        feedback(message.error || "TV input was rejected.");
+      }
+      if (message.type === "error") feedback(message.error || "Input socket error.");
     } catch {}
   };
-  socket.onclose = () => setTimeout(connectSocket, 1500);
+
+  nextSocket.onclose = () => {
+    if (socket === nextSocket) socket = null;
+    if (!socketRetryTimer) {
+      socketRetryTimer = setTimeout(() => {
+        socketRetryTimer = null;
+        connectSocket();
+      }, socketRetryDelay);
+      socketRetryDelay = Math.min(8000, socketRetryDelay * 1.7);
+    }
+  };
+
+  nextSocket.onerror = () => {
+    // onclose owns the retry so a single reconnect timer is maintained.
+  };
 }
 
 loadCalibration();
