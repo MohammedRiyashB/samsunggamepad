@@ -195,3 +195,23 @@ button{color:inherit;cursor:pointer;touch-action:none}
 .trigger b{display:flex;align-items:center;justify-content:center;gap:8px}
 .trigger-value{font-size:8px;color:#d5f7ae;font-variant-numeric:tabular-nums}
 .trigger-active{border-color:#a5e95c;box-shadow:0 0 14px #83c94433,inset 0 1px #ffffff22}
+
+
+/* V3 native input API diagnostics */
+.api-monitor{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.api-card{min-width:0;padding:7px 11px;border:1px solid #293b34;border-radius:10px;background:linear-gradient(100deg,#101b19,#0d1518)}
+.api-label,.api-card b,.api-card small{display:block}
+.api-label{font-size:7px;letter-spacing:1.2px;color:#8da398;font-weight:900}
+.api-card b{font-size:9px;letter-spacing:.55px;color:var(--green2);margin:3px 0}
+.api-card small{font-size:8px;line-height:1.35;color:#9aa9a0;overflow-wrap:anywhere}
+@media (orientation:landscape) and (max-height:560px){
+  .api-monitor{gap:5px}
+  .api-card{padding:4px 8px}
+  .api-label{font-size:6px}
+  .api-card b{font-size:8px;margin:2px 0}
+  .api-card small{font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:740px) and (orientation:landscape){
+  .api-card{padding:5px 7px}
+  .api-card small{font-size:6px}
+}

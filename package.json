@@ -1,10 +1,18 @@
 {
   "name": "samsung-virtual-gamepad",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Phone-to-Samsung-Tizen virtual gamepad over the local network",
+  "description": "Samsung Tizen input diagnostics and phone-to-TV virtual gamepad bridge",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "check": "node --check server.js && node --check public/app.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "express": "^4.21.2", "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/app.js && node --check public/input-api.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
 }

@@ -48,6 +48,11 @@
       <button id="reconnect" class="reconnect-btn" type="button">RECONNECT ↻</button>
     </section>
 
+    <section class="api-monitor" aria-label="Native input API status">
+      <div class="api-card"><span class="api-label">W3C PHONE GAMEPAD API</span><b id="apiGamepadState">CHECKING…</b><small id="apiGamepadDetail">Waiting for navigator.getGamepads()</small></div>
+      <div class="api-card"><span class="api-label">SAMSUNG TIZEN TVINPUTDEVICE</span><b id="apiTvInputState">CHECKING…</b><small id="apiTvInputDetail">Checking Tizen TV API availability</small></div>
+    </section>
+
     <section class="controller-panel" aria-label="Xbox virtual controller">
       <div class="controller-topline">
         <span>SWEEP WIRELESS CONTROLLER</span>
@@ -149,5 +154,6 @@
   </dialog>
 
   <script src="/app.js"></script>
+  <script src="/input-api.js"></script>
 </body>
 </html>
