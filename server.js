@@ -125,7 +125,7 @@ function connectTV() {
     socket.on("open", () => {
       tvChannels[key].open = true;
       opened++;
-      setState(opened === 2 ? "awaiting_tv_ready" : "connecting");
+      setState(tvChannels.gamepad.ready ? "connected" : opened === 2 ? "awaiting_tv_ready" : "connecting");
       if (opened === 2) {
         clearTimeout(channelReadyTimer);
         channelReadyTimer = setTimeout(() => {
