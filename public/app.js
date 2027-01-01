@@ -72,18 +72,35 @@ function renderStatus(status) {
   currentStatus = status;
   const connected = status.tvState === "connected";
   $("dot").className = "dot " + (connected ? "online" : status.tvState === "error" ? "bad" : "");
+  const channels = status.channels || {};
   $("connectionText").textContent = connected
-    ? "SAMSUNG TV CONNECTED"
+    ? "SAMSUNG GAMEPAD CHANNEL READY"
     : status.tvState === "connecting"
       ? "CONNECTING TO TV…"
-      : status.tvState === "needs_config"
-        ? "TV SETUP REQUIRED"
-        : "TV DISCONNECTED";
-  const channels = status.channels || {};
-  $("connectionSub").textContent = status.tvError ||
+      : status.tvState === "awaiting_tv_ready"
+        ? "WAITING FOR SAMSUNG CHANNEL READY…"
+        : status.tvState === "unverified"
+          ? "GAMEPAD INPUT NOT VERIFIED"
+          : status.tvState === "needs_config"
+            ? "TV SETUP REQUIRED"
+            : "TV DISCONNECTED";
+  const gamepadState = channels.gamepadReady
+    ? "READY"
+    : channels.gamepad
+      ? "SOCKET OPEN · UNVERIFIED"
+      : "OFFLINE";
+  const remoteState = channels.remoteReady
+    ? "READY"
+    : channels.remote
+      ? "SOCKET OPEN"
+      : "OFFLINE";
+  const eventText = channels.gamepadLastEvent || "NO TV EVENT";
+  $("connectionSub").textContent =
+    (status.tvError ? status.tvError + " · " : "") +
     (status.tvHost || "TV") + ":" + (status.tvPort || 8002) +
-    " · GAMEPAD " + (channels.gamepad ? "READY" : "WAITING") +
-    " · REMOTE " + (channels.remote ? "READY" : "WAITING");
+    " · GAMEPAD " + gamepadState +
+    " · REMOTE " + remoteState +
+    " · LAST EVENT " + eventText;
   if (status.stats) {
     $("sentCount").textContent = status.stats.sent || 0;
     $("axisCount").textContent = status.stats.axes || 0;
