@@ -20,7 +20,12 @@ let state = "disconnected";
 let errorText = "";
 let config = { host: DEFAULT_TV_HOST, port: DEFAULT_TV_PORT, token: DEFAULT_TV_TOKEN };
 let reconnectTimer = null;
+let channelReadyTimer = null;
 let manualClose = false;
+const tvChannels = {
+  gamepad: { open: false, ready: false, lastEvent: "" },
+  remote: { open: false, ready: false, lastEvent: "" }
+};
 const clients = new Set();
 const dpadPressed = new Set();
 const stats = { sent: 0, failed: 0, lastInput: "", lastAt: 0, axes: 0, buttons: 0, triggers: 0 };
@@ -38,7 +43,11 @@ function status() {
     phoneClients: clients.size,
     channels: {
       gamepad: Boolean(gamepadSocket && gamepadSocket.readyState === WebSocket.OPEN),
-      remote: Boolean(remoteSocket && remoteSocket.readyState === WebSocket.OPEN)
+      remote: Boolean(remoteSocket && remoteSocket.readyState === WebSocket.OPEN),
+      gamepadReady: tvChannels.gamepad.ready,
+      remoteReady: tvChannels.remote.ready,
+      gamepadLastEvent: tvChannels.gamepad.lastEvent,
+      remoteLastEvent: tvChannels.remote.lastEvent
     },
     stats
   };
@@ -80,6 +89,7 @@ function closeSockets() {
 
 function connectTV() {
   clearTimeout(reconnectTimer);
+  clearTimeout(channelReadyTimer);
   if (!config.host || !config.token) {
     setState("needs_config", "Enter the TV IP and channel token.");
     return;
@@ -87,48 +97,92 @@ function connectTV() {
 
   manualClose = false;
   closeSockets();
+  tvChannels.gamepad = { open: false, ready: false, lastEvent: "" };
+  tvChannels.remote = { open: false, ready: false, lastEvent: "" };
   setState("connecting");
   let opened = 0;
 
-  const onOpen = () => {
-    opened++;
-    if (opened === 2) setState("connected");
-    else broadcast({ type: "status", status: status() });
-  };
-
-  const onMessage = data => {
-    const raw = data.toString();
-    broadcast({ type: "tv_message", data: raw });
-    try {
-      const message = JSON.parse(raw);
-      if (message.event === "ms.channel.unauthorized" ||
-          message.event === "ms.channel.disconnect") {
-        setState("error", message.event);
-      }
-    } catch {}
-  };
-
-  const onClose = (code, reason) => {
+  const onClose = (key, code, reason) => {
+    tvChannels[key].open = false;
+    tvChannels[key].ready = false;
     if (manualClose) return;
-    setState("disconnected", reason?.toString() || "TV socket closed (" + code + ")");
+    setState("disconnected", reason?.toString() || "TV " + key + " socket closed (" + code + ")");
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connectTV, 3500);
   };
 
-  for (const channel of ["samsung.gamepad.control", "samsung.remote.control"]) {
+  for (const [channel, key] of [
+    ["samsung.gamepad.control", "gamepad"],
+    ["samsung.remote.control", "remote"]
+  ]) {
     const socket = new WebSocket(wsUrl(channel), {
       rejectUnauthorized: false,
       handshakeTimeout: 7000
     });
-    if (channel === "samsung.gamepad.control") gamepadSocket = socket;
+    if (key === "gamepad") gamepadSocket = socket;
     else remoteSocket = socket;
-    socket.on("open", onOpen);
-    socket.on("message", onMessage);
-    socket.on("error", error => setState("error", error.message));
-    socket.on("close", onClose);
+
+    socket.on("open", () => {
+      tvChannels[key].open = true;
+      opened++;
+      setState(tvChannels.gamepad.ready ? "connected" : opened === 2 ? "awaiting_tv_ready" : "connecting");
+      if (opened === 2) {
+        clearTimeout(channelReadyTimer);
+        channelReadyTimer = setTimeout(() => {
+          if (tvChannels.gamepad.open && !tvChannels.gamepad.ready) {
+            setState(
+              "unverified",
+              "TV WebSocket opened, but Samsung sent no gamepad channel-ready event. Input delivery is not verified."
+            );
+          }
+        }, 5000);
+      }
+    });
+
+    socket.on("message", data => {
+      let message;
+      try {
+        message = JSON.parse(data.toString());
+      } catch {
+        tvChannels[key].lastEvent = "non-JSON TV message";
+        broadcast({ type: "tv_event", channel: key, event: tvChannels[key].lastEvent });
+        return;
+      }
+
+      const eventName = typeof message.event === "string"
+        ? message.event
+        : typeof message.data?.event === "string"
+          ? message.data.event
+          : "TV message";
+      tvChannels[key].lastEvent = eventName;
+
+      if (eventName === "ms.channel.connect" || eventName === "ms.channel.ready") {
+        tvChannels[key].ready = true;
+        if (key === "gamepad") {
+          clearTimeout(channelReadyTimer);
+          setState("connected");
+        } else {
+          broadcast({ type: "status", status: status() });
+        }
+      } else if (eventName === "ms.channel.disconnect" ||
+                 eventName === "ms.channel.unauthorized" ||
+                 eventName === "ms.channel.timeOut" ||
+                 eventName === "ms.error") {
+        tvChannels[key].ready = false;
+        setState("error", eventName);
+      } else {
+        broadcast({ type: "status", status: status() });
+      }
+
+      broadcast({ type: "tv_event", channel: key, event: eventName });
+    });
+
+    socket.on("error", error => {
+      setState("error", key + ": " + error.message);
+    });
+    socket.on("close", (code, reason) => onClose(key, code, reason));
   }
 }
-
 function send(socket, method, params, label, kind) {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     stats.failed++;

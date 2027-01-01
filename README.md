@@ -4,6 +4,8 @@ Landscape Xbox-style virtual controller for Samsung Tizen TVs. The phone sends i
 
 ## Install and run in Termux
 
+Current package version: **2.1.0**.
+
 \`\`\`sh
 pkg update -y
 pkg install nodejs-lts git -y
@@ -61,7 +63,11 @@ The bridge opens:
 - samsung.gamepad.control for the virtual gamepad input path.
 - samsung.remote.control as the TV remote channel and connection-status path.
 
-The only input that was confirmed in the original target-TV session was the A/B/X/Y face-button path. The upgraded D-pad, stick axes, Guide, shoulder, trigger, and stick-click paths still require live validation on the exact UA32T4310BKXXL / Tizen 5.5 firmware and inside Fortnite/OpenXCloud.
+## V2 transport upgrade
+
+V2 sends phone-to-bridge button, stick, and trigger packets over one persistent phone WebSocket instead of creating a separate HTTP request for every movement. HTTP endpoints remain as a fallback while the WebSocket reconnects. The phone socket uses bounded automatic reconnect backoff and reports bridge-side input errors in the UI. This reduces request overhead; it does not prove that the TV firmware accepts the private gamepad command envelope.
+
+No controller input has been verified on the target UA32T4310BKXXL / Tizen 5.5 TV yet. A successful WebSocket open or a packet-sent counter is not proof that a virtual gamepad was created or that GamepadChecker received an event. The app now distinguishes a gamepad-channel lifecycle acknowledgement from a socket-only connection, and reports the last event received from the TV.
 
 **OpenXCloud integration:** Keep the WebSocket device name at its default `Phone WiFi Gamepad`. The OpenXCloud Tizen adapter recognizes this label as the phone bridge and can consume its standard Xbox layout even on older Tizen builds that omit the Gamepad API `standard` mapping string (only when all 4 axes and 17 buttons are present). Input then flows through Samsung's TV Gamepad Service and W3C Gamepad API into OpenXCloud; Bluetooth HID and OpenXCloud Companion pairing are not part of this route. Implementation: [OpenXCloud PR #1](https://github.com/MohammedRiyashB/openxcloud/pull/1).
 
@@ -75,6 +81,10 @@ Axis code mapping follows Samsung's Gamepad Accessory table: left stick 0x00/0x0
 - The bridge accepts a self-signed local TV TLS certificate by disabling certificate validation for that TV connection only.
 - Do not commit TV_TOKEN, private IPs, account details, or raw connection logs.
 
+## GamepadChecker compatibility note
+
+Samsung's official Gamepad Accessory guide tells developers to connect a USB or Bluetooth gamepad to the TV before opening GamepadChecker. This project instead attempts the private Samsung MSF virtual-gamepad WebSocket channel. Samsung does not publish a stable public JSON schema for that private channel, so GamepadChecker enumeration and button delivery must be verified on the exact TV firmware. See the [Samsung Gamepad Accessory guide](https://developer.samsung.com/smarttv/accessory/gamepad.html).
+
 ## Current verification status
 
-The repository code and UI are upgraded, but physical input verification still needs to happen on the user's Samsung Tizen 5.5 TV. In particular, analog axis delivery, D-pad mapping, key release behaviour, and analog trigger values must be tested before calling the controller fully hardware-compatible.
+The bridge can report WebSocket transport status and Samsung channel lifecycle events, but it cannot independently inspect the TV's `/dev/uinput` device list or Gamepad API state. Do not treat `PACKETS SENT` as TV-side success. Full compatibility on UA32T4310BKXXL / Tizen 5.5 remains unverified until GamepadChecker visibly lists the controller and reacts to button and axis events.
