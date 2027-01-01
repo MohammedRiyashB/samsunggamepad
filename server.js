@@ -252,6 +252,19 @@ app.post("/api/trigger", (req, res) => {
   res.status(result.ok ? 200 : 503).json(result);
 });
 
+app.post("/api/neutral", (_req, res) => {
+  dpadPressed.clear();
+  const result = send(gamepadSocket, "ms.gamepad.control", {
+    gamepad_abs: [
+      { axis: 0x00, value: 0 }, { axis: 0x01, value: 0 },
+      { axis: 0x02, value: 0 }, { axis: 0x03, value: 0 },
+      { axis: 0x04, value: 0 }, { axis: 0x05, value: 0 },
+      { axis: 0x10, value: 0 }, { axis: 0x11, value: 0 }
+    ]
+  }, "NEUTRAL", "axis");
+  res.status(result.ok ? 200 : 503).json(result);
+});
+
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "samsung-xbox-gamepad-bridge", ...status() });
 });
