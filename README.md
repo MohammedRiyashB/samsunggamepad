@@ -33,7 +33,7 @@ The touch deck provides the 17 common Xbox-style controls:
 - View, Menu, Guide
 - Left-stick click (L3), right-stick click (R3)
 - D-pad Up, Down, Left, Right
-- Left and right analog sticks (4 axes)
+- Left and right analog sticks (axes 0, 1, 3, 4), analog triggers LT/RT (axes 2, 5), and D-pad X/Y (axes 16, 17)
 
 The app is tuned for landscape use. Use FULLSCREEN in the browser, or install it as a PWA from the browser's Add to Home screen option. The manifest requests fullscreen display and landscape orientation; the browser and Android version decide whether those requests can be honoured.
 
@@ -51,7 +51,7 @@ Calibration values are stored in this browser on this phone. TV connection token
 
 Button taps and stick touches use the phone's browser vibration API when supported and permitted by Android/browser settings. This is phone-side touch feedback, not Xbox controller rumble.
 
-LT and RT currently have digital press controls. Progressive analog trigger pressure, trigger resistance, and TV-to-phone rumble are not yet implemented because the Samsung Tizen 5.5 WebSocket input schema and a reverse feedback path have not been verified on the target TV.
+LT and RT are pressure controls: touch near the upper edge for more pressure and slide vertically to adjust the value; release to return to zero. This uses Samsung's documented absolute-axis codes 0x02 and 0x05. The WebSocket envelope and value range remain unverified on this exact Tizen 5.5 TV. Trigger resistance and TV-to-phone rumble are not implemented.
 
 ## Samsung TV and OpenXCloud input path
 
@@ -63,7 +63,7 @@ The bridge opens:
 
 The only input that was confirmed in the original target-TV session was the A/B/X/Y face-button path. The upgraded D-pad, stick axes, Guide, shoulder, trigger, and stick-click paths still require live validation on the exact UA32T4310BKXXL / Tizen 5.5 firmware and inside Fortnite/OpenXCloud.
 
-The current axis candidate uses four standard axes (left X/Y and right X/Y) with signed 16-bit values through ms.gamepad.control / gamepad_abs. Samsung publishes the standard gamepad shape (four axes and up to 17 buttons), but that does not guarantee this private WebSocket packet schema is identical across all TV firmware releases. A successful WebSocket connection is not proof that a control reaches the game.
+Axis code mapping follows Samsung's Gamepad Accessory table: left stick 0x00/0x01, LT 0x02, right stick 0x03/0x04, RT 0x05, and D-pad 0x10/0x11. The bridge sends signed 16-bit values in ms.gamepad.control / gamepad_abs. Samsung publishes these driver/platform codes, but not a stable public JSON schema for the private WebSocket command, so the envelope and axis value range must still be verified on this TV's firmware. A successful WebSocket connection is not proof that a control reaches the game.
 
 ## Important safety
 
