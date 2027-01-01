@@ -20,6 +20,7 @@
   let activeIndex = null;
   let lastAxisAt = 0;
   let lastTriggerAt = { LT: 0, RT: 0 };
+  let lastTriggerValue = { LT: -1, RT: -1 };
   let tvApi = null;
   let registeredKeys = [];
 
@@ -59,6 +60,8 @@
     }
     sendTrigger("LT", 0);
     sendTrigger("RT", 0);
+    lastTriggerValue.LT = 0;
+    lastTriggerValue.RT = 0;
     sendAxis("left", 0, 0);
     sendAxis("right", 0, 0);
   }
@@ -96,9 +99,13 @@
         const button = active.buttons[index];
         const value = Math.max(0, Math.min(1, button ? Number(button.value) || 0 : 0));
         const now = performance.now();
-        if (now - lastTriggerAt[side] >= 20 || value === 0 || value === 1) {
-          lastTriggerAt[side] = now;
-          sendTrigger(side, value);
+        if (Math.abs(value - lastTriggerValue[side]) >= 0.015 ||
+            ((value === 0 || value === 1) && value !== lastTriggerValue[side])) {
+          if (now - lastTriggerAt[side] >= 16 || value === 0 || value === 1) {
+            lastTriggerAt[side] = now;
+            lastTriggerValue[side] = value;
+            sendTrigger(side, value);
+          }
         }
       }
 
