@@ -4,6 +4,8 @@ Landscape Xbox-style virtual controller for Samsung Tizen TVs. The phone sends i
 
 ## Install and run in Termux
 
+Current package version: **2.0.0**.
+
 \`\`\`sh
 pkg update -y
 pkg install nodejs-lts git -y
@@ -60,6 +62,10 @@ OpenXCloud's Tizen build uses the TV's HTML5/Emscripten Gamepad API. This projec
 The bridge opens:
 - samsung.gamepad.control for the virtual gamepad input path.
 - samsung.remote.control as the TV remote channel and connection-status path.
+
+## V2 transport upgrade
+
+V2 sends phone-to-bridge button, stick, and trigger packets over one persistent phone WebSocket instead of creating a separate HTTP request for every movement. HTTP endpoints remain as a fallback while the WebSocket reconnects. The phone socket uses bounded automatic reconnect backoff and reports bridge-side input errors in the UI. This reduces request overhead; it does not prove that the TV firmware accepts the private gamepad command envelope.
 
 The only input that was confirmed in the original target-TV session was the A/B/X/Y face-button path. The upgraded D-pad, stick axes, Guide, shoulder, trigger, and stick-click paths still require live validation on the exact UA32T4310BKXXL / Tizen 5.5 firmware and inside Fortnite/OpenXCloud.
 
